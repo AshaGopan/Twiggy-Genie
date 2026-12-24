@@ -25,9 +25,10 @@ AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 async def init_db():
     async with engine.begin() as conn:
-        print("Creating database tables...")
+        print("Creating/updating database tables...")
         await conn.run_sync(Base.metadata.create_all)
     print("Tables created successfully.")
+
 
 
 async def seed_data():

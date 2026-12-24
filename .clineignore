@@ -1,0 +1,4 @@
+data/**/*.json
+data/**/*.csv
+.venv/
+node_modules/
