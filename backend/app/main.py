@@ -9,6 +9,7 @@ from backend.app.services.auth import JWT_SECRET, JWT_ALGORITHM
 from backend.app.mcp_server import mcp, current_mcp_user_id
 from backend.app.api import auth as auth_api
 from backend.app.api import commerce as commerce_api
+from backend.app.api import chat as chat_api
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -67,6 +68,7 @@ async def mcp_auth_middleware(request: Request, call_next):
 app.include_router(auth_api.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(auth_api.eval_router, prefix="/api/eval", tags=["Eval"])
 app.include_router(commerce_api.router, prefix="/api", tags=["Commerce"])
+app.include_router(chat_api.router, prefix="/api/chat", tags=["Chat"])
 
 @app.get("/health")
 async def health_check():
