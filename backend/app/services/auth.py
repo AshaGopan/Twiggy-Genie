@@ -5,8 +5,8 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from passlib.context import CryptContext
-from app.db.session import get_db
-from app.db.models import User
+from backend.app.db.session import get_db
+from backend.app.db.models import User
 import uuid
 import datetime
 

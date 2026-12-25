@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from pydantic import BaseModel
-from app.db.session import get_db
-from app.db.models import User
-from app.services.auth import get_current_user
-from app.services import commerce
+from backend.app.db.session import get_db
+from backend.app.db.models import User
+from backend.app.services.auth import get_current_user
+from backend.app.services import commerce
 
 router = APIRouter()
 

@@ -3,9 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
-from app.db.session import get_db
-from app.db.models import User
-from app.services.auth import (
+from backend.app.db.session import get_db
+from backend.app.db.models import User
+from backend.app.services.auth import (
     get_password_hash,
     verify_password,
     create_access_token,

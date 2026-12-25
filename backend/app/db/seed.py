@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 # Ensure backend directory is in sys.path
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent.parent))
 
-from app.db.models import Base, Restaurant, Dish
+from backend.app.db.models import Base, Restaurant, Dish
 
 load_dotenv()
 

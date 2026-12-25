@@ -15,10 +15,10 @@ sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
 load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-from app.main import app
-from app.db.session import get_db
-from app.db.models import Base, Restaurant, Dish, User
-from app.services.guardrails import sanitize_catalog_text
+from backend.app.main import app
+from backend.app.db.session import get_db
+from backend.app.db.models import Base, Restaurant, Dish, User
+from backend.app.services.guardrails import sanitize_catalog_text
 
 
 test_engine = create_async_engine(

@@ -2,8 +2,8 @@ import math
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, delete
 from sqlalchemy.orm import selectinload
-from app.db.models import Restaurant, Dish, Cart, CartItem, Order, OrderConfirmation
-from app.services.guardrails import (
+from backend.app.db.models import Restaurant, Dish, Cart, CartItem, Order, OrderConfirmation
+from backend.app.services.guardrails import (
     sanitize_catalog_text,
     check_allergen_firewall,
     check_diet_firewall,
