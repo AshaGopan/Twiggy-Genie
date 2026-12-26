@@ -1,5 +1,6 @@
 import os
 import logging
+import asyncio
 from typing import Optional, Dict, Any, List, AsyncIterator, Union
 from langgraph.graph import StateGraph, MessagesState
 from langgraph.prebuilt import ToolNode, tools_condition
@@ -28,7 +29,10 @@ def get_llm():
         google_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
         temperature=0.3,
         streaming=True,
+        max_retries=4,
+        timeout=45,
     )
+
 
 memory_checkpointer = MemorySaver()
 
@@ -107,32 +111,51 @@ async def stream_genie_turn(user: Union[User, str], session_id: str, message: st
     config = {"configurable": {"thread_id": f"{user_id}:{session_id}"}}
 
     full_reply, tool_calls = "", []
-    try:
-        async for event in graph.astream_events({"messages": [HumanMessage(content=message)]}, config=config, version="v2"):
-            kind = event.get("event")
-            if kind == "on_chat_model_stream":
-                chunk = event.get("data", {}).get("chunk")
-                if chunk and getattr(chunk, "content", None):
-                    text = _extract_text(chunk.content)
-                    if text:
-                        full_reply += text
-                        yield {"type": "token", "content": text}
-            elif kind == "on_tool_start":
-                t_name, t_input = event.get("name"), event.get("data", {}).get("input")
-                tool_calls.append({"name": t_name, "args": t_input})
-                yield {"type": "tool_start", "name": t_name, "input": t_input}
-            elif kind == "on_tool_end":
-                raw_output = event.get("data", {}).get("output")
-                if hasattr(raw_output, "content"):
-                    raw_output = raw_output.content
-                if not isinstance(raw_output, (dict, list, str, int, float, bool)) and raw_output is not None:
-                    raw_output = str(raw_output)
-                yield {"type": "tool_end", "name": event.get("name"), "output": raw_output}
-
-    except Exception as e:
-        logger.exception("Error during graph stream execution")
-        err_text = f"\n[Error: {str(e)}]\n"
-        full_reply += err_text
-        yield {"type": "token", "content": err_text}
-
+    max_attempts = 3
+    for attempt in range(1, max_attempts + 1):
+        try:
+            async for event in graph.astream_events(
+                {"messages": [HumanMessage(content=message)]},
+                config=config,
+                version="v2",
+            ):
+                kind = event.get("event")
+                if kind == "on_chat_model_stream":
+                    chunk = event.get("data", {}).get("chunk")
+                    if chunk and getattr(chunk, "content", None):
+                        text = _extract_text(chunk.content)
+                        if text:
+                            full_reply += text
+                            yield {"type": "token", "content": text}
+                elif kind == "on_tool_start":
+                    t_name, t_input = event.get("name"), event.get("data", {}).get("input")
+                    tool_calls.append({"name": t_name, "args": t_input})
+                    yield {"type": "tool_start", "name": t_name, "input": t_input}
+                elif kind == "on_tool_end":
+                    raw_output = event.get("data", {}).get("output")
+                    if hasattr(raw_output, "content"):
+                        raw_output = raw_output.content
+                    if not isinstance(raw_output, (dict, list, str, int, float, bool)) and raw_output is not None:
+                        raw_output = str(raw_output)
+                        yield {"type": "tool_end", "name": event.get("name"), "output": raw_output}
+            break
+        except Exception as e:
+            err_str = str(e)
+            is_transient = any(k in err_str for k in ("503", "UNAVAILABLE", "11001", "getaddrinfo", "429"))
+            logger.warning("Stream attempt %s/%s failed: %s", attempt, max_attempts, err_str)
+            
+            if is_transient and attempt < max_attempts and not full_reply:
+                await asyncio.sleep(1.5 * attempt)
+                continue
+            
+            friendly = (
+                "Genie's AI engine is momentarily busy or lost network connectivity. Please try sending that again in a few seconds."
+                if is_transient
+                else "Something went wrong while processing your request. Please try again."
+            )
+            if full_reply:
+                friendly = f"\n\n_{friendly}_"
+            full_reply += friendly
+            yield {"type": "token", "content": friendly}
+            break
     yield {"type": "done", "session_id": session_id, "reply": full_reply, "tool_calls": tool_calls}
