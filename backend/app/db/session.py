@@ -9,6 +9,7 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     raise ValueError("DATABASE_URL is not set in environment variables.")
 
+from backend.app.db.models import Base
 # Create async engine with pool parameters and connect_args for Neon -pooler stability
 engine = create_async_engine(
     DATABASE_URL,
@@ -43,9 +44,12 @@ from contextlib import asynccontextmanager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure demo accounts
+    # Startup: ensure tables and demo accounts
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     async with AsyncSessionLocal() as db:
         try:
+            from backend.app.services.auth import ensure_demo_accounts
             await ensure_demo_accounts(db)
         except Exception:
             pass

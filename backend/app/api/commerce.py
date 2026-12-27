@@ -142,6 +142,16 @@ async def place_order(
     except ValueError as ve:
         raise HTTPException(status_code=422, detail=str(ve))
 
+@router.get("/orders")
+async def list_orders(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    try:
+        return await commerce.get_orders(db, current_user)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.get("/orders/{order_id}")
 async def track_order(
     order_id: str,

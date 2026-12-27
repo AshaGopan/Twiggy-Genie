@@ -12,9 +12,12 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+    name = Column(String, nullable=True)
+    address = Column(Text, nullable=True)
     diet = Column(String, default="nonveg") # veg, jain, eggetarian, nonveg
     allergens = Column(JSON, default=list) # list of strings
     city = Column(String, default="Bengaluru")
+    budget = Column(Float, default=500.0)
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
@@ -112,7 +115,23 @@ class Order(Base):
 
     user = relationship("User", back_populates="orders")
     restaurant = relationship("Restaurant")
+    items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan", lazy="selectin")
     confirmation = relationship("OrderConfirmation", back_populates="order", uselist=False, cascade="all, delete-orphan")
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    id = Column(String, primary_key=True)
+    order_id = Column(String, ForeignKey("orders.id"), nullable=False)
+    dish_id = Column(String, ForeignKey("dishes.id"), nullable=False)
+    dish_name = Column(String, nullable=False)
+    quantity = Column(Integer, nullable=False)
+    unit_price = Column(Float, nullable=False)
+    line_total = Column(Float, nullable=False)
+    special_instructions = Column(Text, nullable=True)
+
+    order = relationship("Order", back_populates="items")
 
 
 class OrderConfirmation(Base):

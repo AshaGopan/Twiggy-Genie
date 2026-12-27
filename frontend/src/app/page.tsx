@@ -6,7 +6,7 @@ import ChatPanel from "../components/ChatPanel";
 import CartPanel from "../components/CartPanel";
 import OrderTracker from "../components/OrderTracker";
 import { UserProfile, CartState, Order, ChatMessage } from "../types/twiggy";
-import { getToken, evalToken, getCart, trackOrder, streamChat } from "../lib/api";
+import { getToken, clearToken, evalToken, getCart, getOrders, trackOrder, streamChat } from "../lib/api";
 import { ShoppingBag, MessageSquare, Clock } from "lucide-react";
 
 export default function Home() {
@@ -20,9 +20,20 @@ export default function Home() {
 
   const refreshCartAndOrders = async () => {
     try {
-      const c = await getCart();
+      const [c, o] = await Promise.all([getCart(), getOrders()]);
       if (c) setCart(c);
+      if (o) setOrders(o);
     } catch (e) { console.error(e); }
+  };
+
+  const handleSignOut = () => {
+    clearToken();
+    setProfile(null);
+    setCart(null);
+    setOrders([]);
+    setMessages([]);
+    setSessionId(null);
+    window.location.reload();
   };
 
   useEffect(() => {
@@ -84,7 +95,12 @@ export default function Home() {
 
   return (
     <div className="flex flex-col flex-1 h-screen bg-gray-50 dark:bg-zinc-950 overflow-hidden">
-      <TopBar profile={profile} onProfileChange={(p) => { setProfile(p); refreshCartAndOrders(); }} onNewChat={() => { setMessages([]); setSessionId(null); refreshCartAndOrders(); }} />
+      <TopBar
+        profile={profile}
+        onProfileChange={(p) => { setProfile(p); refreshCartAndOrders(); }}
+        onNewChat={() => { setMessages([]); setSessionId(null); refreshCartAndOrders(); }}
+        onSignOut={handleSignOut}
+      />
       <div className="md:hidden flex border-b border-gray-200 bg-white">
         <button onClick={() => setMobileTab("chat")} className={`flex-1 py-3 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 ${mobileTab === "chat" ? "border-[#FC8019] text-[#FC8019]" : "border-transparent text-gray-500"}`}><MessageSquare className="w-4 h-4" /><span>Chat</span></button>
         <button onClick={() => setMobileTab("cart")} className={`flex-1 py-3 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 ${mobileTab === "cart" ? "border-[#FC8019] text-[#FC8019]" : "border-transparent text-gray-500"}`}><ShoppingBag className="w-4 h-4" /><span>Cart ({cart?.item_count || 0})</span></button>

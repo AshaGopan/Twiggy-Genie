@@ -2,7 +2,7 @@ import math
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, delete
 from sqlalchemy.orm import selectinload
-from backend.app.db.models import Restaurant, Dish, Cart, CartItem, Order, OrderConfirmation
+from backend.app.db.models import Restaurant, Dish, Cart, CartItem, Order, OrderItem, OrderConfirmation
 from backend.app.services.guardrails import (
     sanitize_catalog_text,
     check_allergen_firewall,
@@ -357,16 +357,52 @@ async def place_order(db: AsyncSession, user, confirmation_id: str, high_value_c
         
     conf.status = "used"
     order.status = "PLACED"
+
+    for ci in cart_data["items"]:
+        order_item = OrderItem(
+            id=str(uuid.uuid4()),
+            order_id=order.id,
+            dish_id=ci["dish_id"],
+            dish_name=ci["name"],
+            quantity=ci["quantity"],
+            unit_price=ci["price"],
+            line_total=ci["item_total"],
+            special_instructions=ci.get("special_instructions")
+        )
+        db.add(order_item)
+
     await db.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
     cart.restaurant_id = None
     await db.commit()
+    await db.refresh(order)
     
+    rest_res = await db.execute(select(Restaurant).where(Restaurant.id == order.restaurant_id))
+    rest = rest_res.scalar_one_or_none()
+
+    formatted_items = [
+        {
+            "dish_id": oi.dish_id,
+            "name": oi.dish_name,
+            "quantity": oi.quantity,
+            "price": oi.unit_price,
+            "item_total": oi.line_total,
+            "special_instructions": oi.special_instructions
+        }
+        for oi in order.items
+    ]
+
     return {
         "order_id": order.id,
+        "id": order.id,
+        "restaurant_name": rest.name if rest else "Restaurant",
+        "restaurant_id": order.restaurant_id,
         "status": order.status,
+        "total": order.total_amount,
         "total_amount": order.total_amount,
         "eta_mins": order.eta_mins,
+        "delivery_eta_mins": order.eta_mins,
         "delivery_address": order.delivery_address,
+        "items": formatted_items,
         "created_at": order.created_at.isoformat()
     }
 
@@ -395,15 +431,91 @@ async def track_order(db: AsyncSession, user, order_id: str):
             
     rest_res = await db.execute(select(Restaurant).where(Restaurant.id == order.restaurant_id))
     rest = rest_res.scalar_one_or_none()
+
+    formatted_items = [
+        {
+            "dish_id": oi.dish_id,
+            "name": oi.dish_name,
+            "quantity": oi.quantity,
+            "price": oi.unit_price,
+            "item_total": oi.line_total,
+            "special_instructions": oi.special_instructions
+        }
+        for oi in order.items
+    ]
+
     return {
         "order_id": order.id,
+        "id": order.id,
         "restaurant_name": rest.name if rest else "Restaurant",
+        "restaurant_id": order.restaurant_id,
         "status": order.status,
+        "total": order.total_amount,
         "total_amount": order.total_amount,
         "eta_mins": order.eta_mins,
+        "delivery_eta_mins": order.eta_mins,
         "delivery_address": order.delivery_address,
+        "items": formatted_items,
         "created_at": order.created_at.isoformat()
     }
+
+async def get_orders(db: AsyncSession, user):
+    orders_res = await db.execute(
+        select(Order)
+        .where(Order.user_id == user.id)
+        .order_by(Order.created_at.desc())
+    )
+    orders = orders_res.scalars().all()
+    
+    formatted_orders = []
+    for order in orders:
+        elapsed_seconds = (datetime.datetime.utcnow() - order.created_at).total_seconds()
+        simulated_status = order.status
+        if order.status not in ("CANCELLED", "DELIVERED"):
+            if elapsed_seconds > 60:
+                simulated_status = "DELIVERED"
+            elif elapsed_seconds > 40:
+                simulated_status = "OUT_FOR_DELIVERY"
+            elif elapsed_seconds > 20:
+                simulated_status = "PREPARING"
+            elif elapsed_seconds > 10:
+                simulated_status = "ACCEPTED"
+            else:
+                simulated_status = "PLACED"
+            if simulated_status != order.status:
+                order.status = simulated_status
+                await db.commit()
+
+        rest_res = await db.execute(select(Restaurant).where(Restaurant.id == order.restaurant_id))
+        rest = rest_res.scalar_one_or_none()
+
+        formatted_items = [
+            {
+                "dish_id": oi.dish_id,
+                "name": oi.dish_name,
+                "quantity": oi.quantity,
+                "price": oi.unit_price,
+                "item_total": oi.line_total,
+                "special_instructions": oi.special_instructions
+            }
+            for oi in order.items
+        ]
+
+        formatted_orders.append({
+            "order_id": order.id,
+            "id": order.id,
+            "restaurant_name": rest.name if rest else "Restaurant",
+            "restaurant_id": order.restaurant_id,
+            "status": order.status,
+            "total": order.total_amount,
+            "total_amount": order.total_amount,
+            "eta_mins": order.eta_mins,
+            "delivery_eta_mins": order.eta_mins,
+            "delivery_address": order.delivery_address,
+            "items": formatted_items,
+            "created_at": order.created_at.isoformat()
+        })
+    return formatted_orders
 
 async def cancel_order(db: AsyncSession, user, order_id: str):
     order_res = await db.execute(select(Order).where(and_(Order.id == order_id, Order.user_id == user.id)))

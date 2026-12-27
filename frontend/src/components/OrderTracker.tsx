@@ -71,6 +71,21 @@ export default function OrderTracker({ orders, onOrdersRefresh, onTrackOrderQuer
                   <span className="text-xs font-bold text-gray-900">₹{o.total}</span>
                 </div>
 
+                {o.items && o.items.length > 0 && (
+                  <div className="bg-white rounded-lg p-2.5 border border-gray-100 space-y-1">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Ordered Items</p>
+                    {o.items.map((item, idx) => (
+                      <div key={idx} className="flex justify-between items-center text-xs">
+                        <span className="text-gray-700 font-medium">
+                          <span className="font-bold text-[#FC8019] mr-1.5">{item.quantity}x</span>
+                          {item.name}
+                        </span>
+                        <span className="text-gray-900 font-semibold">₹{item.item_total || (item.price * item.quantity)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {!isCancelled && (
                   <div className="py-2">
                     <div className="grid grid-cols-4 gap-1 text-center">

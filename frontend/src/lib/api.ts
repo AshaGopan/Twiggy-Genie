@@ -177,6 +177,10 @@ export async function placeOrder(payload: {
   });
 }
 
+export async function getOrders(): Promise<Order[]> {
+  return apiRequest("/api/orders", { method: "GET" });
+}
+
 export async function trackOrder(orderId: string): Promise<Order> {
   return apiRequest(`/api/orders/${orderId}`, { method: "GET" });
 }

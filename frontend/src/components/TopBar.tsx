@@ -8,9 +8,10 @@ interface TopBarProps {
   profile: UserProfile | null;
   onProfileChange: (newProfile: UserProfile) => void;
   onNewChat: () => void;
+  onSignOut: () => void;
 }
 
-export default function TopBar({ profile, onProfileChange, onNewChat }: TopBarProps) {
+export default function TopBar({ profile, onProfileChange, onNewChat, onSignOut }: TopBarProps) {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [username, setUsername] = useState("");
@@ -139,10 +140,10 @@ export default function TopBar({ profile, onProfileChange, onNewChat }: TopBarPr
           </select>
 
           <button
-            onClick={() => setIsAuthModalOpen(true)}
-            className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold px-3 py-1.5 rounded-lg transition"
+            onClick={onSignOut}
+            className="bg-red-50 hover:bg-red-100 text-red-600 font-semibold px-3 py-1.5 rounded-lg transition"
           >
-            🔐 Account / Login
+            Sign Out
           </button>
 
           <button
