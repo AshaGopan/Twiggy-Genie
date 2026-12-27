@@ -1,4 +1,5 @@
 import pytest
+import time
 from httpx import AsyncClient, ASGITransport
 from backend.app.main import app
 
@@ -6,7 +7,7 @@ from backend.app.main import app
 async def test_auth_signup_signin_and_profile():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         # 1. Signup valid user
-        unique_suffix = "abc123xyz"
+        unique_suffix = f"abc123xyz_{int(time.time() * 1000)}"
         signup_res = await ac.post("/api/auth/signup", json={
             "username": f"user_{unique_suffix}",
             "email": f"User.{unique_suffix}@Example.com",
@@ -64,3 +65,4 @@ async def test_auth_signup_signin_and_profile():
         assert patch_res.status_code == 200
         assert patch_res.json()["budget"] == 2000
         assert patch_res.json()["diet"] == "jain"
+

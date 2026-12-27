@@ -7,19 +7,24 @@ load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
-    raise ValueError("DATABASE_URL is not set in environment variables.")
+    DATABASE_URL = "sqlite+aiosqlite:///./twiggy_genie.db"
 
 from backend.app.db.models import Base
-# Create async engine with pool parameters and connect_args for Neon -pooler stability
+# Create async engine with pool parameters and connect_args for Neon / SQLite stability
+connect_args = {"timeout": 30}
+if "sqlite" not in DATABASE_URL:
+    connect_args.update({"statement_cache_size": 0, "prepared_statement_cache_size": 0})
+
 engine = create_async_engine(
     DATABASE_URL,
     pool_size=5,
     max_overflow=5,
     pool_pre_ping=True,
     pool_recycle=300,
-    connect_args={"statement_cache_size": 0, "prepared_statement_cache_size": 0, "timeout": 30},
+    connect_args=connect_args,
     echo=False
 )
+
 
 AsyncSessionLocal = async_sessionmaker(
     engine,
