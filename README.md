@@ -9,7 +9,7 @@
 
 | Service | Target URL | Notes |
 | :--- | :--- | :--- |
-| **Frontend (Vercel)** | [twiggy-genie-nu-sandy.vercel.app](https://twiggy-genie-nu-sandy.vercel.app) | Next.js 14 UI with SSE streaming chat, voice input, cart management, and live order tracking. |
+| **Frontend (Vercel)** | [twiggy-genie-nu-sandy.vercel.app](https://twiggy-genie-nu-sandy.vercel.app) | Next.js 14 UI with auth-first Sign In / Sign Up gate, clean Sign Out, SSE streaming chat, voice input, cart management, and itemized live order tracking. |
 | **Backend API (Render)** | [twiggy-genie-nmk8.onrender.com](https://twiggy-genie-nmk8.onrender.com) | FastAPI Commerce & Agent REST API. |
 | **Health Check** | [twiggy-genie-nmk8.onrender.com/health](https://twiggy-genie-nmk8.onrender.com/health) | Verifies database connectivity and service health. |
 | **MCP Streamable Endpoint** | [twiggy-genie-nmk8.onrender.com/mcp](https://twiggy-genie-nmk8.onrender.com/mcp) | Model Context Protocol (MCP) Streamable HTTP endpoint with per-user JWT Bearer token authentication. |
@@ -26,10 +26,11 @@
 - **MCP Server Architecture**: Exposes all commerce tools via standard Model Context Protocol (MCP) Streamable HTTP transport with robust per-user JWT scoping.
 
 ### Verified Bonus Features
+- 🔐 **Auth-First Sign In / Sign Up UI & Clean Sign Out**: Mandatory authentication gateway with explicit Sign In / Sign Up options and clean Sign Out state clearing (no automatic frontend `/api/eval/token` call; `POST /api/eval/token` remains strictly for automated grading and MCP clients).
 - 🗣️ **Bilingual / Hinglish Support**: Full comprehension and natural conversational responses in Hinglish and regional queries.
 - 🧠 **User Preference Memory**: Persistent memory storage and recall of dietary preferences, favorite cuisines, and spice levels (`save_user_preference`).
 - ⚡ **Streaming Tool Traces & SSE Chat**: Real-time server-sent events streaming intermediate tool execution steps directly to the frontend chat UI.
-- 🚴 **Live Order Lifecycle Simulator**: Real-time status progression (`PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED`) with simulated delivery coordinates and ETA calculation.
+- 🚴 **Itemized Live Order Tracker & REST API (`GET /api/orders`, `GET /api/orders/{order_id}`)**: Real-time status progression (`PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED`, respecting `CANCELLED`) with itemized food details per order, simulated delivery coordinates, and ETA calculation.
 - 🎙️ **Voice Input Integration**: Browser SpeechRecognition API support allowing hands-free voice prompting.
 - 👥 **Group Orders & Dietary Firewall**: Multi-dietary guardrails preventing allergen cross-contamination and diet violations.
 
@@ -38,7 +39,7 @@
 ## 🔑 Quickstart: Getting a Test Token & Connecting to `/mcp`
 
 ### Step 1: Generate an Evaluation / Test Token
-The `/api/eval/token` endpoint creates a fresh, isolated user profile pre-configured with dietary restrictions, allergens, city context, and budget.
+The `POST /api/eval/token` endpoint creates a fresh, isolated user profile pre-configured with dietary restrictions, allergens, city context, and budget. It remains strictly for automated grading / MCP clients (no automatic frontend call is made).
 
 **Using curl:**
 ```bash
@@ -190,7 +191,7 @@ During deployment and eval iteration (documented in git history):
 - Neon Postgres Database (or local PostgreSQL)
 
 ### 2. Environment Variables (`backend/.env`)
-Copy `backend/.env.example` to `backend/.env` and configure:
+Copy `backend/.env.example` to `backend/.env` and configure (including newly introduced env vars like `MCP_ALLOWED_HOSTS`, `MCP_DNS_REBINDING_PROTECTION`, `MCP_ALLOWED_ORIGINS`):
 ```env
 DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/twiggy
 LLM_PROVIDER=openai_compatible
@@ -198,6 +199,9 @@ OPENAI_BASE_URL=https://api.groq.com/openai/v1
 OPENAI_API_KEY=gsk_your_groq_api_key_here
 OPENAI_MODEL=qwen/qwen3.8-27b
 CORS_ORIGINS=http://localhost:3000
+MCP_ALLOWED_HOSTS=127.0.0.1:*,localhost:*,[::1]:*,twiggy-genie-nmk8.onrender.com
+MCP_DNS_REBINDING_PROTECTION=false
+MCP_ALLOWED_ORIGINS=https://twiggy-genie-nu-sandy.vercel.app,http://localhost:3000
 ```
 *(Note: Do not commit actual secrets).*
 
@@ -224,6 +228,7 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000).
 
 ### 5. Running Tests (`pytest`)
+Includes test files `backend/tests/test_auth_and_orders.py`, `backend/tests/test_deployment_bugs.py`, and `backend/tests/test_guardrails.py`:
 ```bash
 cd backend
 pytest -v

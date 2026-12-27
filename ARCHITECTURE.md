@@ -34,16 +34,21 @@ flowchart TD
 ## 2. Component Breakdown & Core Services
 
 ### A. Authentication & Per-User Isolation
+- **Auth-First Frontend Gate**: Mandatory Sign In / Sign Up UI requiring explicit user authentication before interacting with the app.
+- **Clean Sign Out State Clearing**: Fully clears local auth tokens and session state without triggering automatic frontend `/api/eval/token` requests.
 - **JWT & Bearer Auth**: Every API request and MCP session is authenticated via JWT tokens verifying user identity and permissions.
-- **Evaluation Token (`POST /api/eval/token`)**: Designed specifically for automated evaluators and testing clients. It provisions an isolated user record with custom dietary requirements (`diet`), food allergens (`allergens`), target city (`city`), and budget limit (`budget`), returning a bearer token.
+- **Evaluation Token (`POST /api/eval/token`)**: Designed strictly for automated evaluators and MCP testing clients. It provisions an isolated user record with custom dietary requirements (`diet`), food allergens (`allergens`), target city (`city`), and budget limit (`budget`), returning a bearer token.
 - **Per-User Scoping (`ContextVar`)**: The MCP server uses `current_mcp_user_id` context variables to ensure database queries and cart sessions are strictly isolated per user.
 
 ### B. Commerce API & Order Lifecycle
 - **Cart Management**: Enforces the **Single-Restaurant Rule** (users cannot mix items from multiple restaurants in a single active cart).
+- **REST Orders API (`GET /api/orders`, `GET /api/orders/{order_id}`)**: Exposes endpoints for users to list their placed orders and fetch detailed order status.
+- **Itemized Order Details (`OrderItem`)**: Orders store itemized quantities, dish names, unit prices, line totals, and special instructions, displayed live in the frontend order tracker.
 - **ETA & Delivery Calculation**: Computes delivery time windows based on geographic proximity and restaurant preparation capacity.
 - **Closed Restaurant Enforcement**: Validates restaurant operating hours before allowing menu retrieval or cart additions.
 - **Order Lifecycle States**:
   $$\text{PLACED} \longrightarrow \text{ACCEPTED} \longrightarrow \text{PREPARING} \longrightarrow \text{OUT\_FOR\_DELIVERY} \longrightarrow \text{DELIVERED}$$
+  *(Respecting `CANCELLED` status).*
 
 ### C. Model Context Protocol (MCP) Server (`backend/app/mcp_server.py`)
 - **Transport**: Standard **Streamable HTTP** transport (`/mcp`) supporting JSON-RPC 2.0 tool discovery (`tools/list`) and invocation (`tools/call`).
@@ -82,10 +87,10 @@ Twiggy-Genie implements strict safety guardrails directly in backend code (`back
 - **Asynchronous Status Progression**: Placed orders automatically transition through lifecycle stages in background task loops or upon `track_order` queries, updating mock delivery coordinates.
 - **Database Isolation**: Async SQLAlchemy session management (`AsyncSessionLocal`) with connection pooling ensures thread-safe and transaction-isolated cart/order mutations.
 
-### Production Deployment Notes & Lessons Learned
-- **Render Host Header Handling (`421` Fix)**: Render container routing can mismatch incoming `Host` headers. We added custom middleware to normalize host validation (`backend/tests/test_deployment_bugs.py`).
-- **CORS & Preflight (`OPTIONS`)**: Explicitly handled preflight headers to support cross-origin frontend requests from Vercel to Render.
-- **Free Tier Cold Starts**: Render's free tier spins down after 15 minutes of inactivity; documented in UI and README to manage expectations.
+### Database Models & Startup Schema Migration (`backend/app/db/models.py`, `backend/app/db/session.py`)
+- **New Columns & Tables**: Added `OrderItem` model in `backend/app/db/models.py` linking orders to itemized food details.
+- **Startup Schema Migration (`backend/app/db/session.py`)**: Automatic table creation (`Base.metadata.create_all`) in the FastAPI application lifespan startup hook ensuring zero missing table errors on fresh deployments or test databases.
+- **Auth / Token / Test Fixes**: Post-`9cafc65` patches resolved pytest database session isolation fallbacks and user uniqueness constraints in `backend/tests/test_auth_and_orders.py`.
 
 ---
 
