@@ -17,6 +17,69 @@ from backend.app.mcp_server import (
 
 logger = logging.getLogger(__name__)
 user_preferences_store: Dict[str, List[str]] = {}
+def _compact_dish(d: Any) -> Any:
+    if not isinstance(d, dict):
+        return d
+    keep = (
+        "id", "dish_id", "name", "price", "price_inr",
+        "is_veg", "diet", "allergens", "category", "spice_level", "is_available",
+    )
+    return {k: d[k] for k in keep if k in d and d[k] is not None}
+
+
+def _compact_search_result(res: Any, max_restaurants: int = 5) -> Any:
+    if not isinstance(res, dict):
+        return res
+    out = dict(res)
+    keep_rest = (
+        "id", "restaurant_id", "name", "city", "cuisine", "cuisines",
+        "rating", "avg_cost_for_two", "price_for_two",
+        "eta_mins", "delivery_time_mins", "is_open", "is_veg_only", "veg_only",
+    )
+    for list_key in ("restaurants", "results", "items"):
+        if isinstance(out.get(list_key), list):
+            raw_list = out[list_key]
+            compact_list = []
+            for r in raw_list[:max_restaurants]:
+                if isinstance(r, dict):
+                    item = {k: r[k] for k in keep_rest if k in r and r[k] is not None}
+                    for dish_key in ("matching_dishes", "dishes", "top_dishes"):
+                        if isinstance(r.get(dish_key), list):
+                            item[dish_key] = [_compact_dish(d) for d in r[dish_key][:3]]
+                    compact_list.append(item)
+                else:
+                    compact_list.append(r)
+            out[list_key] = compact_list
+            if len(raw_list) > max_restaurants:
+                out["truncated_from"] = len(raw_list)
+            break
+    return out
+
+
+def _compact_menu_result(res: Any, max_dishes: int = 15) -> Any:
+    if not isinstance(res, dict):
+        return res
+    out = dict(res)
+    for list_key in ("dishes", "items", "menu"):
+        val = out.get(list_key)
+        if isinstance(val, list):
+            out[list_key] = [_compact_dish(d) for d in val[:max_dishes]]
+            if len(val) > max_dishes:
+                out["truncated_from"] = len(val)
+            return out
+        if isinstance(val, dict):
+            compact_cats: Dict[str, Any] = {}
+            remaining = max_dishes
+            for cat, dishes in val.items():
+                if remaining <= 0:
+                    break
+                if isinstance(dishes, list):
+                    sliced = dishes[:remaining]
+                    compact_cats[cat] = [_compact_dish(d) for d in sliced]
+                    remaining -= len(sliced)
+            out[list_key] = compact_cats
+            return out
+    return out
 
 def build_user_tools(user_id: str) -> List[Any]:
     @tool
@@ -29,22 +92,26 @@ def build_user_tools(user_id: str) -> List[Any]:
         """Search restaurants matching criteria."""
         token = current_mcp_user_id.set(user_id)
         try:
-            return await mcp_search_restaurants(
+            result = await mcp_search_restaurants(
                 query=query, cuisine=cuisine, diet=diet, max_price=max_price, min_rating=min_rating,
                 max_eta_mins=max_eta_mins, spice_level=spice_level, open_only=open_only, city=city,
                 user_lat=user_lat, user_lng=user_lng
             )
+            return _compact_search_result(result)
         finally:
             current_mcp_user_id.reset(token)
+
 
     @tool
     async def get_menu(restaurant_id: str) -> Dict[str, Any]:
         """Get restaurant menu."""
         token = current_mcp_user_id.set(user_id)
         try:
-            return await mcp_get_menu(restaurant_id=restaurant_id)
+            result = await mcp_get_menu(restaurant_id=restaurant_id)
+            return _compact_menu_result(result)
         finally:
             current_mcp_user_id.reset(token)
+
 
     @tool
     async def add_to_cart(dish_id: str, quantity: int = 1, special_instructions: Optional[str] = None) -> Dict[str, Any]:
